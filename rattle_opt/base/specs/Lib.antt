@@ -1,0 +1,25 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, eqb, false, length, ltb, true, ℕ, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use get_elem?
+
+abbrev pub first_idx : ℕ → List ℕ → ℕ
+first_idx _ [] = 0
+first_idx target (x ∷ xs) = cond (eqb x target) 0 (suc (first_idx target xs))
+
+abbrev pub count_tag : ℕ → List ℕ → ℕ
+count_tag _ [] = 0
+count_tag target (x ∷ xs) = cond (eqb x target) (suc (count_tag target xs)) (count_tag target xs)
+
+abbrev pub doc_status : ℕ → ℕ → ℕ → ℕ → ℕ
+doc_status n begin_i end_i info_cnt =
+    cond (ltb begin_i n)
+        (cond (ltb end_i n)
+            (cond (ltb 1 info_cnt) 1
+                (cond (eqb info_cnt 0) 2 3))
+            0)
+        0
+
+abbrev pub window_eq : List ℕ → List ℕ → ℕ → Type 0
+window_eq lines pat pos =
+    (j : ℕ) → j < length pat → get_elem? lines (pos + j) ≡ get_elem? pat j

@@ -1,0 +1,87 @@
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from native.List use get_elem? };
+ghost { from Rattle.epr_base.specs use first_idx, count_tag, doc_status, window_eq };
+
+#[unsafe(no_mangle)]
+pub extern "C" fn epr_rattle_find_first_base(tags: &[u32], target: u32) -> usize
+    ensures { result ≡ first_idx target tags.now }
+{
+    epr_base::find_first_base(tags, target)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn epr_rattle_find_first_opt(tags: &[u32], target: u32) -> usize
+    ensures { result ≡ first_idx target tags.now }
+{
+    epr_opt::find_first_opt(tags, target)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn epr_rattle_parse_doc_markers_base(
+    tags: &[u32],
+    begin_tag: u32,
+    end_tag: u32,
+    info_tag: u32,
+    out: &mut [usize],
+) -> u32
+    requires { 4 ≤ length out.old }
+    ensures {
+        (length out.new ≡ length out.old)
+        × (get_elem? out.new 0 ≡ Some (first_idx begin_tag tags.now))
+        × (get_elem? out.new 1 ≡ Some (first_idx end_tag tags.now))
+        × (get_elem? out.new 2 ≡ Some (first_idx info_tag tags.now))
+        × (get_elem? out.new 3 ≡ Some (count_tag info_tag tags.now))
+        × (result ≡ doc_status (length tags.now) (first_idx begin_tag tags.now) (first_idx end_tag tags.now) (count_tag info_tag tags.now))
+    }
+{
+    epr_base::parse_doc_markers_base(tags, begin_tag, end_tag, info_tag, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn epr_rattle_parse_doc_markers_opt(
+    tags: &[u32],
+    begin_tag: u32,
+    end_tag: u32,
+    info_tag: u32,
+    out: &mut [usize],
+) -> u32
+    requires { 4 ≤ length out.old }
+    ensures {
+        (length out.new ≡ length out.old)
+        × (get_elem? out.new 0 ≡ Some (first_idx begin_tag tags.now))
+        × (get_elem? out.new 1 ≡ Some (first_idx end_tag tags.now))
+        × (get_elem? out.new 2 ≡ Some (first_idx info_tag tags.now))
+        × (get_elem? out.new 3 ≡ Some (count_tag info_tag tags.now))
+        × (result ≡ doc_status (length tags.now) (first_idx begin_tag tags.now) (first_idx end_tag tags.now) (count_tag info_tag tags.now))
+    }
+{
+    epr_opt::parse_doc_markers_opt(tags, begin_tag, end_tag, info_tag, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn epr_rattle_find_source_window_base(lines: &[u32], pat: &[u32]) -> usize
+    requires { (1 ≤ length pat.now) × (length pat.now ≤ length lines.now) }
+    ensures {
+        (result ≤ length lines.now)
+        × ((result < length lines.now) → (result + length pat.now ≤ length lines.now))
+        × ((result + length pat.now ≤ length lines.now) → window_eq lines.now pat.now result)
+        × ((k : ℕ) → k < result → k + length pat.now ≤ length lines.now → ¬ (window_eq lines.now pat.now k))
+    }
+{
+    epr_base::find_source_window_base(lines, pat)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn epr_rattle_find_source_window_opt(lines: &[u32], pat: &[u32]) -> usize
+    requires { (1 ≤ length pat.now) × (length pat.now ≤ length lines.now) }
+    ensures {
+        (result ≤ length lines.now)
+        × ((result < length lines.now) → (result + length pat.now ≤ length lines.now))
+        × ((result + length pat.now ≤ length lines.now) → window_eq lines.now pat.now result)
+        × ((k : ℕ) → k < result → k + length pat.now ≤ length lines.now → ¬ (window_eq lines.now pat.now k))
+    }
+{
+    epr_opt::find_source_window_opt(lines, pat)
+}

@@ -1,0 +1,146 @@
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from native.List use get_elem? };
+ghost { from Rattle.epr_base.specs use first_idx, count_tag, doc_status, window_eq };
+
+/// Short-circuit linear scan returning first index where `tags[i] == target`, or `tags.len()`.
+/// Mirrors optimized `util.index_containing_substring(..., multiples=True)` with early return.
+pub fn find_first_opt(tags: &[u32], target: u32) -> usize
+    ensures { result ≡ first_idx target tags.now }
+{
+    let mut pos: usize = 0;
+    for &x in tags {
+        if x == target {
+            return pos;
+        }
+        pos += 1;
+    }
+    pos
+}
+
+/// Single-pass docstring marker scanner replacing three separate linear scans.
+/// Proved functionally identical to `epr_base::parse_doc_markers_base`.
+pub fn parse_doc_markers_opt(
+    tags: &[u32],
+    begin_tag: u32,
+    end_tag: u32,
+    info_tag: u32,
+    out: &mut [usize],
+) -> u32
+    requires { 4 ≤ length out.old }
+    ensures {
+        (length out.new ≡ length out.old)
+        × (get_elem? out.new 0 ≡ Some (first_idx begin_tag tags.now))
+        × (get_elem? out.new 1 ≡ Some (first_idx end_tag tags.now))
+        × (get_elem? out.new 2 ≡ Some (first_idx info_tag tags.now))
+        × (get_elem? out.new 3 ≡ Some (count_tag info_tag tags.now))
+        × (result ≡ doc_status (length tags.now) (first_idx begin_tag tags.now) (first_idx end_tag tags.now) (count_tag info_tag tags.now))
+    }
+{
+    let n = tags.len();
+    let mut found_begin: bool = false;
+    let mut begin_i: usize = n;
+    let mut found_end: bool = false;
+    let mut end_i: usize = n;
+    let mut info_cnt: usize = 0;
+    let mut info_i: usize = n;
+    let mut pos: usize = 0;
+
+    for &x in tags {
+        if x == begin_tag && !found_begin {
+            found_begin = true;
+            begin_i = pos;
+        }
+        if x == end_tag && !found_end {
+            found_end = true;
+            end_i = pos;
+        }
+        if x == info_tag {
+            if info_cnt == 0 {
+                info_i = pos;
+            }
+            info_cnt += 1;
+        }
+        pos += 1;
+    }
+
+    out[0] = begin_i;
+    out[1] = end_i;
+    out[2] = info_i;
+    out[3] = info_cnt;
+
+    if begin_i < n {
+        if end_i < n {
+            if 1 < info_cnt {
+                1
+            } else if info_cnt == 0 {
+                2
+            } else {
+                3
+            }
+        } else {
+            0
+        }
+    } else {
+        0
+    }
+}
+
+/// First-element-guarded source line matcher with early exit on first mismatch.
+/// Mirrors optimized `util.get_source_lines` avoiding slice copies on non-matching lines.
+pub fn find_source_window_opt(lines: &[u32], pat: &[u32]) -> usize
+    requires { (1 ≤ length pat.now) × (length pat.now ≤ length lines.now) }
+    ensures found {
+        (result ≤ length lines.now)
+        × ((result < length lines.now) → (result + length pat.now ≤ length lines.now))
+        × ((result + length pat.now ≤ length lines.now) → window_eq lines.now pat.now result)
+    }
+    ensures minimal {
+        (k : ℕ) → k < result → k + length pat.now ≤ length lines.now → ¬ (window_eq lines.now pat.now k)
+    }
+{
+    let n = lines.len();
+    let m = pat.len();
+    let limit = n - m;
+    let first = pat[0];
+    let mut i: usize = 0;
+    while i <= limit {
+        if lines[i] == first {
+            let mut j: usize = 1;
+            let mut matched: bool = true;
+            while j < m {
+                if lines[i + j] != pat[j] {
+                    matched = false;
+                    break;
+                }
+                j += 1;
+            }
+            if matched {
+                return i;
+            }
+        }
+        i += 1;
+    }
+    n
+}
+
+#[test]
+fn test_parse_and_window_opt_parity() {
+    let tags: [u32; 6] = [0, 3, 1, 0, 2, 0];
+    let mut out_b: [usize; 4] = [0, 0, 0, 0];
+    let mut out_o: [usize; 4] = [0, 0, 0, 0];
+    let st_b = epr_base::parse_doc_markers_base(&tags, 1, 2, 3, &mut out_b);
+    let st_o = parse_doc_markers_opt(&tags, 1, 2, 3, &mut out_o);
+    assert!(st_b == st_o && out_b[0] == out_o[0] && out_b[1] == out_o[1] && out_b[2] == out_o[2] && out_b[3] == out_o[3]);
+
+    let dup_tags: [u32; 5] = [3, 1, 3, 2, 0];
+    let st_dup = parse_doc_markers_opt(&dup_tags, 1, 2, 3, &mut out_o);
+    assert!(st_dup == 1 && out_o[3] == 2);
+
+    let lines: [u32; 5] = [10, 20, 30, 40, 50];
+    let pat_eof: [u32; 2] = [40, 50];
+    assert!(find_source_window_opt(&lines, &pat_eof) == 3);
+    let pat_miss: [u32; 2] = [40, 99];
+    assert!(find_source_window_opt(&lines, &pat_miss) == 5);
+}

@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, length, ltb, true, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≢◌, ◌≤◌
+from native.List use get_elem?
+from Rattle.epr_opt.crate.given use
+    find_first_opt-given, parse_doc_markers_opt-given, find_source_window_opt-given
+from Rattle.epr_base.specs use first_idx, count_tag, window_eq
+
+abbrev pub find_first_opt {𝓁} : find_first_opt-given {𝓁, _}
+find_first_opt = record {
+  loop-x = λ now.
+      (now.pos + length now.x-iterator ≡ length now.tags.now)
+      × (now.pos + first_idx now.target now.x-iterator ≡ first_idx now.target now.tags.now);
+}
+
+abbrev pub parse_doc_markers_opt {𝓁} : parse_doc_markers_opt-given {𝓁, _}
+parse_doc_markers_opt = record {
+  loop-x = λ now.
+      (now.pos + length now.x-iterator ≡ length now.tags.now)
+      × (cond now.found_begin now.begin_i (now.pos + first_idx now.begin_tag now.x-iterator) ≡ first_idx now.begin_tag now.tags.now)
+      × (now.found_begin ≡ false → now.begin_i ≡ length now.tags.now)
+      × (cond now.found_end now.end_i (now.pos + first_idx now.end_tag now.x-iterator) ≡ first_idx now.end_tag now.tags.now)
+      × (now.found_end ≡ false → now.end_i ≡ length now.tags.now)
+      × (now.info_cnt ≤ now.pos)
+      × (now.info_cnt + count_tag now.info_tag now.x-iterator ≡ count_tag now.info_tag now.tags.now)
+      × (cond (eqb now.info_cnt 0) (now.pos + first_idx now.info_tag now.x-iterator) now.info_i ≡ first_idx now.info_tag now.tags.now)
+      × (eqb now.info_cnt 0 ≡ true → now.info_i ≡ length now.tags.now);
+}
+
+abbrev pub find_source_window_opt {𝓁} : find_source_window_opt-given {𝓁, _}
+find_source_window_opt = record {
+  loop-i = λ now.
+      (now.i ≤ now.limit + 1)
+      × ((k : ℕ) → k < now.i → ¬ (window_eq now.lines.now now.pat.now k));
+  loop-i-measure = λ now. now.limit + 1 - now.i;
+  loop-j = λ now.
+      (1 ≤ now.j)
+      × (now.j ≤ now.m)
+      × (now.matched ≡ true)
+      × ((t : ℕ) → t < now.j → get_elem? now.lines.now (now.i + t) ≡ get_elem? now.pat.now t);
+  loop-j-measure = λ now. now.m - now.j;
+}

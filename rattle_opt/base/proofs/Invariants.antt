@@ -1,0 +1,41 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, length, ltb, true, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≢◌, ◌≤◌
+from native.List use get_elem?
+from Rattle.epr_base.crate.given use
+    find_first_base-given, find_and_count_base-given, find_source_window_base-given
+from Rattle.epr_base.specs use first_idx, count_tag, window_eq
+
+abbrev pub find_first_base {𝓁} : find_first_base-given {𝓁, _}
+find_first_base = record {
+  loop-x = λ now.
+      (now.pos + length now.x-iterator ≡ length now.tags.now)
+      × (cond now.found now.first_pos (now.pos + first_idx now.target now.x-iterator) ≡ first_idx now.target now.tags.now)
+      × (now.found ≡ false → now.first_pos ≡ length now.tags.now);
+}
+
+abbrev pub find_and_count_base {𝓁} : find_and_count_base-given {𝓁, _}
+find_and_count_base = record {
+  loop-x = λ now.
+      (now.pos + length now.x-iterator ≡ length now.tags.now)
+      × (now.count ≤ now.pos)
+      × (now.count + count_tag now.target now.x-iterator ≡ count_tag now.target now.tags.now)
+      × (cond (eqb now.count 0) (now.pos + first_idx now.target now.x-iterator) now.first_pos ≡ first_idx now.target now.tags.now)
+      × (eqb now.count 0 ≡ true → now.first_pos ≡ length now.tags.now);
+}
+
+abbrev pub find_source_window_base {𝓁} : find_source_window_base-given {𝓁, _}
+find_source_window_base = record {
+  loop-i = λ now.
+      (now.i ≤ now.limit + 1)
+      × ((k : ℕ) → k < now.i → ¬ (window_eq now.lines.now now.pat.now k));
+  loop-i-measure = λ now. now.limit + 1 - now.i;
+  loop-j = λ now.
+      (now.j ≤ now.m)
+      × (now.matched ≡ true → (t : ℕ) → t < now.j → get_elem? now.lines.now (now.i + t) ≡ get_elem? now.pat.now t)
+      × (now.matched ≡ false → ¬ (window_eq now.lines.now now.pat.now now.i));
+  loop-j-measure = λ now. now.m - now.j;
+}
